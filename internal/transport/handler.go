@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"math"
 	"net/http"
 	"strconv"
 
@@ -218,6 +219,11 @@ func (h *Handler) Operations(w http.ResponseWriter, r *http.Request) {
 	}
 	if pageSize <= 0 {
 		writeError(w, http.StatusBadRequest, "page_size must be positive")
+		return
+	}
+
+	if (page - 1) > math.MaxInt/pageSize {
+		writeError(w, http.StatusBadRequest, "invalid pagination parameters, got int overflow")
 		return
 	}
 

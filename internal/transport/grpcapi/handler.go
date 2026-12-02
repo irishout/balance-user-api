@@ -3,6 +3,7 @@ package grpcapi
 import (
 	"context"
 	"errors"
+	"math"
 	"time"
 
 	balancev1 "github.com/irishout/balance-user-api/gen/go/balance/v1"
@@ -131,6 +132,10 @@ func (h *Handler) Operations(ctx context.Context, req *balancev1.OperationsReque
 	}
 	if pageSize < 1 {
 		return nil, status.Error(codes.InvalidArgument, "page_size must be positive")
+	}
+
+	if (page - 1) > math.MaxInt/pageSize {
+		return nil, status.Error(codes.InvalidArgument, "invalid pagination parameters, got int overflow")
 	}
 	offset := (page - 1) * pageSize
 
