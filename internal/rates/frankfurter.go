@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math/big"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -13,11 +15,12 @@ type Rate struct {
 	Rate json.Number `json:"rate"`
 }
 
-func GetRate(ctx context.Context) (json.Number, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", "https://api.frankfurter.dev/v2/rate/rub/usd", nil)
+func GetRate(ctx context.Context, currency string) (*big.Rat, error) {
+	url := "https://api.frankfurter.dev/v2/rate/rub/" + strings.ToLower(currency)
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		log.Println("Rate NewRequest error", err)
-		return "", err
+		return nil, err
 	}
 
 	client := &http.Client{
@@ -28,7 +31,7 @@ func GetRate(ctx context.Context) (json.Number, error) {
 
 	if err != nil {
 		log.Println("Rate Response error", err)
-		return "", err
+		return nil, err
 	}
 
 	defer resp.Body.Close()
@@ -39,19 +42,22 @@ func GetRate(ctx context.Context) (json.Number, error) {
 		err := decoder.Decode(&res)
 		if err != nil {
 			log.Println("Rate Decoder error", err)
-			return "", err
+			return nil, err
+		}
+		if res.Rate == "" {
+			return nil, fmt.Errorf("Frankfurter returned empty rate")
 		}
 
-		if r, err := res.Rate.Float64(); err == nil && r > 0 {
-			return res.Rate, nil
-		} else if r <= 0 {
-			return "", fmt.Errorf("Rate must be positive")
+		if rate, ok := new(big.Rat).SetString(res.Rate.String()); !ok {
+			return nil, fmt.Errorf("invalid rate: %q", res.Rate)
+		} else if rate.Sign() <= 0 {
+			return nil, fmt.Errorf("Rate must be positive")
 		} else {
-			return "", fmt.Errorf("Cannot convert rate to float64. Error: %v", err)
+			return rate, nil
 		}
 
 	} else {
-		return "", fmt.Errorf("Frankfurter returned HTTP %v", resp.StatusCode)
+		return nil, fmt.Errorf("Frankfurter returned HTTP %v", resp.StatusCode)
 	}
 
 }

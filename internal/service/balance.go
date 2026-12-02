@@ -2,8 +2,13 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"math/big"
+	"slices"
+	"strings"
 
 	"github.com/irishout/balance-user-api/internal/domain"
+	"github.com/irishout/balance-user-api/internal/rates"
 )
 
 type Storage interface {
@@ -96,4 +101,20 @@ func (s *Service) ListOperations(ctx context.Context, userID int64, limit, offse
 	}
 
 	return s.storage.ListOperations(ctx, userID, limit, offset, sortBy)
+}
+
+func GetRate(ctx context.Context, currency string) (*big.Rat, error) {
+	supportedCurrency := []string{"RUB", "USD", "EUR"}
+	currency = strings.ToUpper(currency)
+	if currency == "RUB" || currency == "" {
+		return big.NewRat(1, 1), nil
+	}
+
+	exists := slices.Contains(supportedCurrency, currency)
+
+	if exists {
+		return rates.GetRate(ctx, currency)
+	}
+
+	return nil, fmt.Errorf("unsupported currency %v", currency)
 }
