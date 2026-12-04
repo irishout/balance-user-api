@@ -3,6 +3,9 @@ package transport
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"math"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -51,13 +54,17 @@ func TestDepositSuccess(t *testing.T) {
 	}
 
 	var response struct {
-		Balance int64 `json:"balance"`
+		Balance  int64           `json:"balance"`
+		Currency json.RawMessage `json:"currency"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode deposit response: %v", err)
 	}
 	if response.Balance != 1000 {
 		t.Errorf("expected balance 1000, got %d", response.Balance)
+	}
+	if response.Currency != nil {
+		t.Errorf("unexpected currency field: %s", response.Currency)
 	}
 }
 
@@ -107,13 +114,17 @@ func TestWithdrawSuccess(t *testing.T) {
 	}
 
 	var response struct {
-		Balance int64 `json:"balance"`
+		Balance  int64           `json:"balance"`
+		Currency json.RawMessage `json:"currency"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode withdraw response: %v", err)
 	}
 	if response.Balance != 200 {
 		t.Errorf("expected balance 200, got %d", response.Balance)
+	}
+	if response.Currency != nil {
+		t.Errorf("unexpected currency field: %s", response.Currency)
 	}
 }
 func TestTransferSuccess(t *testing.T) {
@@ -172,13 +183,112 @@ func TestBalanceSuccess(t *testing.T) {
 	}
 
 	var response struct {
-		Balance int64 `json:"balance"`
+		Balance  int64  `json:"balance"`
+		Currency string `json:"currency"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode balance response: %v", err)
 	}
 	if response.Balance != 1000 {
 		t.Errorf("expected balance 1000, got %d", response.Balance)
+	}
+	if response.Currency != "RUB" {
+		t.Errorf("expected currency RUB, got %q", response.Currency)
+	}
+}
+
+type rateProviderFunc func(context.Context, string) (*big.Rat, error)
+
+func (f rateProviderFunc) GetRate(ctx context.Context, currency string) (*big.Rat, error) {
+	return f(ctx, currency)
+}
+
+func TestBalanceInCurrency(t *testing.T) {
+	type balanceResponse struct {
+		Balance  int64  `json:"balance"`
+		Currency string `json:"currency"`
+		Error    string `json:"error"`
+	}
+
+	tests := []struct {
+		name       string
+		currency   string
+		provider   service.RateProvider
+		wantStatus int
+		wantBody   balanceResponse
+	}{
+		{
+			name:       "explicit RUB",
+			currency:   "RUB",
+			wantStatus: http.StatusOK,
+			wantBody:   balanceResponse{Balance: 1500, Currency: "RUB"},
+		},
+		{
+			name:     "USD conversion rounds half up",
+			currency: "USD",
+			provider: rateProviderFunc(func(_ context.Context, currency string) (*big.Rat, error) {
+				if currency != "USD" {
+					return nil, errors.New("expected USD rate request")
+				}
+				return big.NewRat(3, 200), nil
+			}),
+			wantStatus: http.StatusOK,
+			wantBody:   balanceResponse{Balance: 23, Currency: "USD"},
+		},
+		{
+			name:       "unsupported currency",
+			currency:   "ABC",
+			wantStatus: http.StatusBadRequest,
+			wantBody:   balanceResponse{Error: "unsupported currency"},
+		},
+		{
+			name:     "rate provider error",
+			currency: "USD",
+			provider: rateProviderFunc(func(context.Context, string) (*big.Rat, error) {
+				return nil, errors.New("rate provider unavailable")
+			}),
+			wantStatus: http.StatusInternalServerError,
+			wantBody:   balanceResponse{Error: "internal error"},
+		},
+		{
+			name:     "conversion overflow",
+			currency: "USD",
+			provider: rateProviderFunc(func(context.Context, string) (*big.Rat, error) {
+				return big.NewRat(math.MaxInt64, 1), nil
+			}),
+			wantStatus: http.StatusInternalServerError,
+			wantBody:   balanceResponse{Error: "internal error"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := service.NewService(local.NewMapStorage(), tc.provider)
+			if _, err := svc.Deposit(context.Background(), 1, 1500, ""); err != nil {
+				t.Fatalf("prepare balance: %v", err)
+			}
+
+			router := NewRouter(NewHandler(svc))
+			request := httptest.NewRequest(http.MethodGet, "/balance/1?currency="+tc.currency, nil)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, request)
+
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d; body = %s", rec.Code, tc.wantStatus, rec.Body)
+			}
+			var response balanceResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+				t.Fatalf("decode balance response: %v; body = %s", err, rec.Body)
+			}
+			if response != tc.wantBody {
+				t.Errorf("response = %+v, want %+v", response, tc.wantBody)
+			}
+
+			balance, err := svc.Balance(context.Background(), 1)
+			if err != nil || balance != 1500 {
+				t.Errorf("stored balance = %d, err = %v; want 1500, nil", balance, err)
+			}
+		})
 	}
 }
 
