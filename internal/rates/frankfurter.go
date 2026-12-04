@@ -15,7 +15,7 @@ type Rate struct {
 	Rate json.Number `json:"rate"`
 }
 
-func GetRate(ctx context.Context, currency string) (*big.Rat, error) {
+func GetRateFrankfuter(ctx context.Context, currency string) (*big.Rat, error) {
 	url := "https://api.frankfurter.dev/v2/rate/rub/" + strings.ToLower(currency)
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {

@@ -113,7 +113,7 @@ func GetRate(ctx context.Context, currency string) (*big.Rat, error) {
 	exists := slices.Contains(supportedCurrency, currency)
 
 	if exists {
-		return rates.GetRate(ctx, currency)
+		return rates.GetRateFrankfuter(ctx, currency)
 	}
 
 	return nil, fmt.Errorf("unsupported currency %v", currency)
