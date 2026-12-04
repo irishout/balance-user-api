@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 
 	balancev1 "github.com/irishout/balance-user-api/gen/go/balance/v1"
@@ -51,6 +52,19 @@ func main() {
 	default:
 		log.Fatalf("unknown STORAGE %q, want postgres or memory", storageType)
 
+	}
+
+	redisAddr := os.Getenv("REDIS_ADDR")
+	rdb := redis.NewClient(&redis.Options{
+		Addr: redisAddr,
+	})
+	defer rdb.Close()
+
+	pong, err := rdb.Ping(ctx).Result()
+	if err != nil {
+		log.Printf("Redis ping failed: %v", err)
+	} else {
+		log.Println("Redis:", pong)
 	}
 
 	svc := service.NewService(storage)
