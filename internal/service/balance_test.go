@@ -62,7 +62,7 @@ func TestListOperationsDefaults(t *testing.T) {
 		},
 	}
 
-	operations, err := NewService(storage).ListOperations(context.Background(), 2, 0, 40, "")
+	operations, err := NewService(storage, nil).ListOperations(context.Background(), 2, 0, 40, "")
 	if err != nil || len(operations) != 1 || operations[0].ID != 5 {
 		t.Fatalf("operations = %+v, error = %v; want operation 5", operations, err)
 	}
@@ -82,7 +82,7 @@ func TestListOperationsInvalidInput(t *testing.T) {
 		{name: "negative offset", userID: 1, offset: -1, want: domain.ErrInvalidPagination},
 		{name: "invalid sort", userID: 1, sortBy: "balance", want: domain.ErrInvalidOperationSort},
 	}
-	svc := NewService(nil)
+	svc := NewService(nil, nil)
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := svc.ListOperations(context.Background(), test.userID, test.limit, test.offset, test.sortBy)
@@ -95,7 +95,7 @@ func TestListOperationsInvalidInput(t *testing.T) {
 
 func TestDepositSuccess(t *testing.T) {
 	storage := &storageMock{}
-	svc := NewService(storage)
+	svc := NewService(storage, nil)
 
 	balance, err := svc.Deposit(context.Background(), 1, 1000, "")
 	if err != nil {
@@ -115,7 +115,7 @@ func TestDepositSuccess(t *testing.T) {
 func TestDepositStorageError(t *testing.T) {
 	wantErr := errors.New("storage unavailable")
 	storage := &storageMock{depositErr: wantErr}
-	svc := NewService(storage)
+	svc := NewService(storage, nil)
 
 	_, err := svc.Deposit(context.Background(), 1, 1000, "")
 	if !errors.Is(err, wantErr) {
@@ -140,7 +140,7 @@ func TestDepositInvalidAmount(t *testing.T) {
 		wantErr: domain.ErrInvalidAmount,
 	})
 
-	svc := NewService(nil)
+	svc := NewService(nil, nil)
 	for _, tc := range errTable {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := svc.Deposit(context.Background(), 1, tc.amount, "")
@@ -168,7 +168,7 @@ func TestDepositInvalidUserID(t *testing.T) {
 		wantErr: domain.ErrInvalidUserID,
 	})
 
-	svc := NewService(nil)
+	svc := NewService(nil, nil)
 	for _, tc := range errTable {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := svc.Deposit(context.Background(), tc.ID, 100, "")
@@ -182,7 +182,7 @@ func TestDepositInvalidUserID(t *testing.T) {
 
 func TestWithdrawSuccess(t *testing.T) {
 	storage := &storageMock{}
-	svc := NewService(storage)
+	svc := NewService(storage, nil)
 
 	balance, err := svc.Withdraw(context.Background(), 1, 1000, "")
 	if err != nil {
@@ -215,7 +215,7 @@ func TestWithdrawStorageError(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			storage := &storageMock{withdrawErr: tc.wantErr}
-			svc := NewService(storage)
+			svc := NewService(storage, nil)
 
 			_, err := svc.Withdraw(context.Background(), 1, 1000, "")
 			if !errors.Is(err, tc.wantErr) {
@@ -239,7 +239,7 @@ func TestWithdrawInvalidAmount(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			svc := NewService(nil)
+			svc := NewService(nil, nil)
 			_, err := svc.Withdraw(context.Background(), 1, tc.amount, "")
 			if !errors.Is(err, domain.ErrInvalidAmount) {
 				t.Fatalf("expected %v, got %v", domain.ErrInvalidAmount, err)
@@ -259,7 +259,7 @@ func TestWithdrawInvalidUserID(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			svc := NewService(nil)
+			svc := NewService(nil, nil)
 			_, err := svc.Withdraw(context.Background(), tc.userID, 100, "")
 			if !errors.Is(err, domain.ErrInvalidUserID) {
 				t.Fatalf("expected %v, got %v", domain.ErrInvalidUserID, err)
@@ -270,7 +270,7 @@ func TestWithdrawInvalidUserID(t *testing.T) {
 
 func TestTransferSuccess(t *testing.T) {
 	storage := &storageMock{}
-	svc := NewService(storage)
+	svc := NewService(storage, nil)
 
 	fromBalance, toBalance, err := svc.Transfer(context.Background(), 1, 2, 500, "")
 	if err != nil {
@@ -311,7 +311,7 @@ func TestTransferStorageError(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			storage := &storageMock{transferErr: tc.wantErr}
-			svc := NewService(storage)
+			svc := NewService(storage, nil)
 
 			_, _, err := svc.Transfer(context.Background(), 1, 2, 500, "")
 			if !errors.Is(err, tc.wantErr) {
@@ -343,7 +343,7 @@ func TestTransferInvalidInput(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			svc := NewService(nil)
+			svc := NewService(nil, nil)
 			_, _, err := svc.Transfer(context.Background(), tc.fromID, tc.toID, tc.amount, "")
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("expected %v, got %v", tc.wantErr, err)
@@ -364,7 +364,7 @@ func TestBalanceSuccess(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			storage := &storageMock{balanceResult: tc.balance}
-			svc := NewService(storage)
+			svc := NewService(storage, nil)
 
 			balance, err := svc.Balance(context.Background(), 7)
 			if err != nil {
@@ -395,7 +395,7 @@ func TestBalanceStorageError(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			storage := &storageMock{balanceErr: tc.wantErr}
-			svc := NewService(storage)
+			svc := NewService(storage, nil)
 
 			_, err := svc.Balance(context.Background(), 7)
 			if !errors.Is(err, tc.wantErr) {
@@ -419,7 +419,7 @@ func TestBalanceInvalidUserID(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			svc := NewService(nil)
+			svc := NewService(nil, nil)
 			_, err := svc.Balance(context.Background(), tc.userID)
 			if !errors.Is(err, domain.ErrInvalidUserID) {
 				t.Fatalf("expected %v, got %v", domain.ErrInvalidUserID, err)

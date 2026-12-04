@@ -5,7 +5,7 @@ import (
 	"math/big"
 )
 
-func convertBalance(amount int64, rate *big.Rat) (int64, error) {
+func ConvertBalance(amount int64, rate *big.Rat) (int64, error) {
 	amountRat := big.NewRat(amount, 1)
 
 	res := new(big.Rat).Mul(amountRat, rate)

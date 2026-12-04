@@ -17,6 +17,7 @@ import (
 
 	balancev1 "github.com/irishout/balance-user-api/gen/go/balance/v1"
 
+	"github.com/irishout/balance-user-api/internal/rates"
 	"github.com/irishout/balance-user-api/internal/service"
 	"github.com/irishout/balance-user-api/internal/storage/local"
 	"github.com/irishout/balance-user-api/internal/storage/postgresdb"
@@ -67,7 +68,8 @@ func main() {
 		log.Println("Redis:", pong)
 	}
 
-	svc := service.NewService(storage)
+	rateCache := rates.NewRedisCache(rdb)
+	svc := service.NewService(storage, rateCache)
 
 	port := os.Getenv("PORT")
 	if port == "" {

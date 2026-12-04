@@ -19,7 +19,8 @@ type requestOneID struct {
 }
 
 type responseWithBalance struct {
-	Balance int64 `json:"balance"`
+	Balance  int64  `json:"balance"`
+	Currency string `json:"currency,omitempty"`
 }
 
 type responseError struct {
@@ -102,6 +103,8 @@ func errorHandler(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "sort must be date or amount")
 	case errors.Is(err, errors.ErrUnsupported):
 		writeError(w, http.StatusNotImplemented, "operation history requires PostgreSQL")
+	case errors.Is(err, domain.ErrUnsupportedCurrency):
+		writeError(w, http.StatusBadRequest, "unsupported currency")
 	default:
 		writeError(w, http.StatusInternalServerError, "internal error")
 	}
@@ -177,7 +180,25 @@ func (h *Handler) Balance(w http.ResponseWriter, r *http.Request) {
 		errorHandler(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, responseWithBalance{Balance: balance})
+
+	query := r.URL.Query()
+	currency := query.Get("currency")
+	if currency != "" && currency != "RUB" {
+		rate, err := h.svc.GetRate(ctx, currency)
+		if err != nil {
+			errorHandler(w, err)
+			return
+		}
+		balance, err = service.ConvertBalance(balance, rate)
+		if err != nil {
+			errorHandler(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, responseWithBalance{Balance: balance, Currency: currency})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, responseWithBalance{Balance: balance, Currency: "RUB"})
 }
 
 func (h *Handler) Operations(w http.ResponseWriter, r *http.Request) {

@@ -16,4 +16,6 @@ var (
 	ErrInvalidOperationSort = errors.New("operation sort must be date or amount")
 	ErrInvalidPagination    = errors.New("limit and offset must be non-negative")
 	ErrSelfTransfer         = errors.New("user ids must be different")
+
+	ErrUnsupportedCurrency = errors.New("unsupported currency")
 )

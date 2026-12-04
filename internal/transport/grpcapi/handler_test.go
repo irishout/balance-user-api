@@ -268,7 +268,7 @@ func TestTransferErrors(t *testing.T) {
 
 func newHandlerWithBalances(t *testing.T, balances map[int64]int64) (*Handler, *service.Service) {
 	t.Helper()
-	svc := service.NewService(local.NewMapStorage())
+	svc := service.NewService(local.NewMapStorage(), nil)
 	for userID, balance := range balances {
 		if _, err := svc.Deposit(context.Background(), userID, balance, ""); err != nil {
 			t.Fatalf("prepare balance for user %d: %v", userID, err)

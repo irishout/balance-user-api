@@ -44,7 +44,7 @@ func newOperationsClient(t *testing.T, storage service.Storage) balancev1.Balanc
 	t.Helper()
 	listener := bufconn.Listen(1024 * 1024)
 	server := grpc.NewServer()
-	balancev1.RegisterBalanceServiceServer(server, NewHandler(service.NewService(storage)))
+	balancev1.RegisterBalanceServiceServer(server, NewHandler(service.NewService(storage, nil)))
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
 	t.Cleanup(func() {

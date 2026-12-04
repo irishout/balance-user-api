@@ -2,13 +2,11 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"math/big"
 	"slices"
 	"strings"
 
 	"github.com/irishout/balance-user-api/internal/domain"
-	"github.com/irishout/balance-user-api/internal/rates"
 )
 
 type Storage interface {
@@ -19,13 +17,19 @@ type Storage interface {
 	ListOperations(ctx context.Context, userID int64, limit, offset int, sortBy string) ([]domain.Operation, error)
 }
 
-type Service struct {
-	storage Storage
+type RateProvider interface {
+	GetRate(ctx context.Context, currency string) (*big.Rat, error)
 }
 
-func NewService(s Storage) *Service {
+type Service struct {
+	storage      Storage
+	rateProvider RateProvider
+}
+
+func NewService(s Storage, r RateProvider) *Service {
 	return &Service{
-		storage: s,
+		storage:      s,
+		rateProvider: r,
 	}
 }
 
@@ -103,7 +107,7 @@ func (s *Service) ListOperations(ctx context.Context, userID int64, limit, offse
 	return s.storage.ListOperations(ctx, userID, limit, offset, sortBy)
 }
 
-func GetRate(ctx context.Context, currency string) (*big.Rat, error) {
+func (s *Service) GetRate(ctx context.Context, currency string) (*big.Rat, error) {
 	supportedCurrency := []string{"RUB", "USD", "EUR"}
 	currency = strings.ToUpper(currency)
 	if currency == "RUB" || currency == "" {
@@ -113,8 +117,8 @@ func GetRate(ctx context.Context, currency string) (*big.Rat, error) {
 	exists := slices.Contains(supportedCurrency, currency)
 
 	if exists {
-		return rates.GetRateFrankfuter(ctx, currency)
+		return s.rateProvider.GetRate(ctx, currency)
 	}
 
-	return nil, fmt.Errorf("unsupported currency %v", currency)
+	return nil, domain.ErrUnsupportedCurrency
 }

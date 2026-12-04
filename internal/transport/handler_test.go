@@ -39,7 +39,7 @@ func TestDepositInvalidJSON(t *testing.T) {
 
 func TestDepositSuccess(t *testing.T) {
 	storage := local.NewMapStorage()
-	svc := service.NewService(storage)
+	svc := service.NewService(storage, nil)
 	h := NewHandler(svc)
 
 	request := httptest.NewRequest(http.MethodPost, "/accrual", strings.NewReader(`{"user_id":1,"amount":1000}`))
@@ -63,7 +63,7 @@ func TestDepositSuccess(t *testing.T) {
 
 func TestWithdrawInsufficientFunds(t *testing.T) {
 	storage := local.NewMapStorage()
-	svc := service.NewService(storage)
+	svc := service.NewService(storage, nil)
 	h := NewHandler(svc)
 	_, err := svc.Deposit(context.Background(), 1, 500, "")
 	if err != nil {
@@ -91,7 +91,7 @@ func TestWithdrawInsufficientFunds(t *testing.T) {
 
 func TestWithdrawSuccess(t *testing.T) {
 	storage := local.NewMapStorage()
-	svc := service.NewService(storage)
+	svc := service.NewService(storage, nil)
 	h := NewHandler(svc)
 	_, err := svc.Deposit(context.Background(), 1, 500, "")
 	if err != nil {
@@ -118,7 +118,7 @@ func TestWithdrawSuccess(t *testing.T) {
 }
 func TestTransferSuccess(t *testing.T) {
 	storage := local.NewMapStorage()
-	svc := service.NewService(storage)
+	svc := service.NewService(storage, nil)
 	h := NewHandler(svc)
 	_, err := svc.Deposit(context.Background(), 1, 1000, "")
 	if err != nil {
@@ -155,7 +155,7 @@ func TestTransferSuccess(t *testing.T) {
 }
 func TestBalanceSuccess(t *testing.T) {
 	storage := local.NewMapStorage()
-	svc := service.NewService(storage)
+	svc := service.NewService(storage, nil)
 	h := NewHandler(svc)
 	router := NewRouter(h)
 
@@ -184,7 +184,7 @@ func TestBalanceSuccess(t *testing.T) {
 
 func TestBalanceNotFound(t *testing.T) {
 	storage := local.NewMapStorage()
-	svc := service.NewService(storage)
+	svc := service.NewService(storage, nil)
 	h := NewHandler(svc)
 	router := NewRouter(h)
 
@@ -207,7 +207,7 @@ func TestBalanceNotFound(t *testing.T) {
 
 func TestTransferSelfTransfer(t *testing.T) {
 	storage := local.NewMapStorage()
-	svc := service.NewService(storage)
+	svc := service.NewService(storage, nil)
 	h := NewHandler(svc)
 
 	request := httptest.NewRequest(http.MethodPost, "/transfer", strings.NewReader(`{"user_from_id":1,"user_to_id":1,"amount":300}`))
@@ -285,7 +285,7 @@ func TestOperationsSuccess(t *testing.T) {
 					return test.operations, nil
 				},
 			}
-			router := NewRouter(NewHandler(service.NewService(storage)))
+			router := NewRouter(NewHandler(service.NewService(storage, nil)))
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, test.path, nil))
 
@@ -307,7 +307,7 @@ func TestOperationsSuccess(t *testing.T) {
 }
 
 func TestOperationsInvalidParameters(t *testing.T) {
-	router := NewRouter(NewHandler(service.NewService(nil)))
+	router := NewRouter(NewHandler(service.NewService(nil, nil)))
 	tests := []struct {
 		path    string
 		message string
@@ -341,7 +341,7 @@ func TestOperationsInvalidParameters(t *testing.T) {
 }
 
 func TestOperationsMemoryStorageUnsupported(t *testing.T) {
-	router := NewRouter(NewHandler(service.NewService(local.NewMapStorage())))
+	router := NewRouter(NewHandler(service.NewService(local.NewMapStorage(), nil)))
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/operations/2", nil))
 
@@ -398,7 +398,7 @@ func TestHTTPComment(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			storage := &commentStorageStub{}
-			router := NewRouter(NewHandler(service.NewService(storage)))
+			router := NewRouter(NewHandler(service.NewService(storage, nil)))
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, test.path, strings.NewReader(test.body)))
 
