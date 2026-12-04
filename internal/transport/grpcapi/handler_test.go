@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"math/big"
 	"testing"
 
 	balancev1 "github.com/irishout/balance-user-api/gen/go/balance/v1"
@@ -12,6 +13,7 @@ import (
 	"github.com/irishout/balance-user-api/internal/storage/local"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestToGRPCError(t *testing.T) {
@@ -88,6 +90,70 @@ func TestGetBalanceSuccess(t *testing.T) {
 			if got := response.GetBalance(); got != wantBalance {
 				t.Errorf("expected balance %d, got %d", wantBalance, got)
 			}
+			if got := response.GetCurrency(); got != "RUB" {
+				t.Errorf("expected currency RUB, got %q", got)
+			}
+		})
+	}
+}
+
+type rateProviderFunc func(context.Context, string) (*big.Rat, error)
+
+func (f rateProviderFunc) GetRate(ctx context.Context, currency string) (*big.Rat, error) {
+	return f(ctx, currency)
+}
+
+func TestGetBalanceCurrency(t *testing.T) {
+	tests := []struct {
+		name         string
+		currency     string
+		provider     service.RateProvider
+		wantCurrency string
+		wantBalance  int64
+		wantCode     codes.Code
+		wantMessage  string
+	}{
+		{name: "empty currency", wantCurrency: "RUB", wantBalance: 1500},
+		{name: "explicit RUB", currency: "RUB", wantCurrency: "RUB", wantBalance: 1500},
+		{
+			name: "USD conversion", currency: "USD", wantCurrency: "USD", wantBalance: 23,
+			provider: rateProviderFunc(func(_ context.Context, currency string) (*big.Rat, error) {
+				if currency != "USD" {
+					return nil, errors.New("expected USD rate request")
+				}
+				return big.NewRat(3, 200), nil
+			}),
+		},
+		{
+			name: "unsupported currency", currency: "ABC",
+			wantCode: codes.InvalidArgument, wantMessage: "unsupported currency",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			svc := service.NewService(local.NewMapStorage(), tc.provider)
+			if _, err := svc.Deposit(ctx, 7, 1500, ""); err != nil {
+				t.Fatalf("prepare balance: %v", err)
+			}
+			h := NewHandler(svc)
+			response, err := h.GetBalance(ctx, &balancev1.BalanceRequest{
+				UserId: 7, Currency: proto.String(tc.currency),
+			})
+			if tc.wantCode != codes.OK {
+				requireGRPCError(t, err, tc.wantCode, tc.wantMessage)
+				if response != nil {
+					t.Errorf("expected nil response, got %v", response)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("GetBalance: %v", err)
+			}
+			if response.GetBalance() != tc.wantBalance || response.GetCurrency() != tc.wantCurrency {
+				t.Errorf("response = %v, want balance %d and currency %q", response, tc.wantBalance, tc.wantCurrency)
+			}
+			requireStoredBalance(t, svc, 7, 1500)
 		})
 	}
 }
