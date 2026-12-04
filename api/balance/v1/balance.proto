@@ -6,9 +6,11 @@ option go_package = "github.com/irishout/balance-user-api/gen/go/balance/v1";
 
 message BalanceRequest {
   int64 user_id = 1;
+  optional string currency = 2;
 }
 message BalanceResponse {
   int64 balance = 1;
+  optional string currency = 2;
 }
 message DepositRequest {
   int64 user_id = 1;

@@ -24,6 +24,7 @@ const (
 type BalanceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Currency      *string                `protobuf:"bytes,2,opt,name=currency,proto3,oneof" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -65,9 +66,17 @@ func (x *BalanceRequest) GetUserId() int64 {
 	return 0
 }
 
+func (x *BalanceRequest) GetCurrency() string {
+	if x != nil && x.Currency != nil {
+		return *x.Currency
+	}
+	return ""
+}
+
 type BalanceResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Balance       int64                  `protobuf:"varint,1,opt,name=balance,proto3" json:"balance,omitempty"`
+	Currency      *string                `protobuf:"bytes,2,opt,name=currency,proto3,oneof" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -107,6 +116,13 @@ func (x *BalanceResponse) GetBalance() int64 {
 		return x.Balance
 	}
 	return 0
+}
+
+func (x *BalanceResponse) GetCurrency() string {
+	if x != nil && x.Currency != nil {
+		return *x.Currency
+	}
+	return ""
 }
 
 type DepositRequest struct {
@@ -558,11 +574,15 @@ var File_api_balance_v1_balance_proto protoreflect.FileDescriptor
 const file_api_balance_v1_balance_proto_rawDesc = "" +
 	"\n" +
 	"\x1capi/balance/v1/balance.proto\x12\n" +
-	"balance.v1\")\n" +
+	"balance.v1\"W\n" +
 	"\x0eBalanceRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\x03R\x06userId\"+\n" +
+	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x1f\n" +
+	"\bcurrency\x18\x02 \x01(\tH\x00R\bcurrency\x88\x01\x01B\v\n" +
+	"\t_currency\"Y\n" +
 	"\x0fBalanceResponse\x12\x18\n" +
-	"\abalance\x18\x01 \x01(\x03R\abalance\"[\n" +
+	"\abalance\x18\x01 \x01(\x03R\abalance\x12\x1f\n" +
+	"\bcurrency\x18\x02 \x01(\tH\x00R\bcurrency\x88\x01\x01B\v\n" +
+	"\t_currency\"[\n" +
 	"\x0eDepositRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x16\n" +
 	"\x06amount\x18\x02 \x01(\x03R\x06amount\x12\x18\n" +
@@ -659,6 +679,8 @@ func file_api_balance_v1_balance_proto_init() {
 	if File_api_balance_v1_balance_proto != nil {
 		return
 	}
+	file_api_balance_v1_balance_proto_msgTypes[0].OneofWrappers = []any{}
+	file_api_balance_v1_balance_proto_msgTypes[1].OneofWrappers = []any{}
 	file_api_balance_v1_balance_proto_msgTypes[6].OneofWrappers = []any{}
 	file_api_balance_v1_balance_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}

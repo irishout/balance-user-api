@@ -60,6 +60,8 @@ func toGRPCError(err error) error {
 		return status.Error(codes.Canceled, "request canceled")
 	case errors.Is(err, context.DeadlineExceeded):
 		return status.Error(codes.DeadlineExceeded, "request deadline exceeded")
+	case errors.Is(err, domain.ErrUnsupportedCurrency):
+		return status.Error(codes.InvalidArgument, "unsupported currency")
 	default:
 		return status.Error(codes.Internal, "internal error")
 	}
@@ -72,8 +74,26 @@ func (h *Handler) GetBalance(ctx context.Context, req *balancev1.BalanceRequest)
 		return nil, toGRPCError(err)
 	}
 
+	currency := req.GetCurrency()
+	if currency != "" && currency != "RUB" {
+		rate, err := h.svc.GetRate(ctx, currency)
+		if err != nil {
+			return nil, toGRPCError(err)
+		}
+		balance, err = service.ConvertBalance(balance, rate)
+		if err != nil {
+			return nil, toGRPCError(err)
+		}
+		return &balancev1.BalanceResponse{
+			Balance:  balance,
+			Currency: &currency,
+		}, nil
+	}
+
+	currency = "RUB"
 	return &balancev1.BalanceResponse{
-		Balance: balance,
+		Balance:  balance,
+		Currency: &currency,
 	}, nil
 
 }
